@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Guitar Pick Silhouette inside 66x66 safe zone (24..84) -->
+    <path
+        android:fillColor="#FAF6EE"
+        android:pathData="M54,24 C70,24 81,31 81,43 C81,58 67,77 54,85 C41,77 27,58 27,43 C27,31 38,24 54,24 Z" />
+    <!-- Tablature string lines across the pick -->
+    <path
+        android:fillColor="#1A1A1A"
+        android:pathData="M34,40 H74 V42 H34 Z M36,48 H72 V50 H36 Z M39,56 H69 V58 H39 Z" />
+    <!-- Bold Sweep Arrow (Down-Up Sweep Arc) -->
+    <path
+        android:fillColor="#D94E28"
+        android:pathData="M45,33 L49,33 L49,61 L53,57 L55.5,59.5 L47,68 L38.5,59.5 L41,57 L45,61 Z" />
+    <path
+        android:fillColor="#1A1A1A"
+        android:pathData="M59,66 L63,66 L63,40 L67,44 L69.5,41.5 L61,33 L52.5,41.5 L55,44 L59,40 Z" />
+</vector>

@@ -1,0 +1,6 @@
+{
+  "name": "SweepGrid",
+  "description": "Bilingual UA/EN guitar sweep picking trainer with random arpeggio generator, tempo control, and interactive tablature.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
