@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
           onBpmAdjust = viewModel::adjustActiveBpm,
           onTapTempo = viewModel::tapTempo,
           onTogglePlay = viewModel::togglePlay,
+          onTogglePlayBar = viewModel::togglePlayBar,
           onRandomizeAll = viewModel::randomizeActiveAll,
           onToggleLockAll = viewModel::toggleLockAll,
           onToggleClick = viewModel::toggleClick,

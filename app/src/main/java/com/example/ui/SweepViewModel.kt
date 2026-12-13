@@ -29,6 +29,7 @@ data class SweepUiState(
   val language: AppLanguage = AppLanguage.UA,
   val section: PracticeSection = PracticeSection.GUITAR_SWEEP,
   val isPlaying: Boolean = false,
+  val soloBarId: String? = null,
   val clickEnabled: Boolean = true,
   val instrumentEnabled: Boolean = true,
   val playbackPosition: PlaybackPosition = PlaybackPosition(),
@@ -135,6 +136,7 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
       instrumentEnabled = state.instrumentEnabled,
       guitarBars = state.bars,
       bassBars = state.bassBars,
+      soloBarId = state.soloBarId,
     )
   }
 
@@ -151,6 +153,7 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
       it.copy(
         section = section,
         isPlaying = false,
+        soloBarId = null,
         playbackPosition = PlaybackPosition(),
       )
     }
@@ -198,10 +201,28 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
     val currentlyPlaying = _uiState.value.isPlaying
     if (currentlyPlaying) {
       audioEngine.stop()
-      _uiState.update { it.copy(isPlaying = false, playbackPosition = PlaybackPosition()) }
+      _uiState.update {
+        it.copy(isPlaying = false, soloBarId = null, playbackPosition = PlaybackPosition())
+      }
     } else {
+      _uiState.update { it.copy(isPlaying = true, soloBarId = null) }
       syncAudioConfig()
-      _uiState.update { it.copy(isPlaying = true) }
+      audioEngine.start(viewModelScope) { pos ->
+        _uiState.update { it.copy(playbackPosition = pos) }
+      }
+    }
+  }
+
+  fun togglePlayBar(barId: String) {
+    val state = _uiState.value
+    if (state.isPlaying && state.soloBarId == barId) {
+      audioEngine.stop()
+      _uiState.update {
+        it.copy(isPlaying = false, soloBarId = null, playbackPosition = PlaybackPosition())
+      }
+    } else {
+      _uiState.update { it.copy(isPlaying = true, soloBarId = barId) }
+      syncAudioConfig()
       audioEngine.start(viewModelScope) { pos ->
         _uiState.update { it.copy(playbackPosition = pos) }
       }
@@ -275,43 +296,51 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
 
   fun randomizeBar(barId: String) {
     _uiState.update { state ->
+      var updatedSoloId = state.soloBarId
       val newBars =
         state.bars.map { bar ->
           if (bar.id == barId) {
-            SweepGenerator.generateBar(
-              barNumber = bar.barNumber,
-              style = state.style,
-              stringSpan = state.stringSpan,
-              subdivision = bar.subdivision,
-              isLocked = false,
-              previousChordName = bar.chordName,
-            )
+            val fresh =
+              SweepGenerator.generateBar(
+                barNumber = bar.barNumber,
+                style = state.style,
+                stringSpan = state.stringSpan,
+                subdivision = bar.subdivision,
+                isLocked = false,
+                previousChordName = bar.chordName,
+              )
+            if (state.soloBarId == barId) updatedSoloId = fresh.id
+            fresh
           } else {
             bar
           }
         }
-      state.copy(bars = newBars)
+      state.copy(bars = newBars, soloBarId = updatedSoloId)
     }
     syncAudioConfig()
   }
 
   fun changeBarSubdivision(barId: String, subdivision: Subdivision) {
     _uiState.update { state ->
+      var updatedSoloId = state.soloBarId
       val newBars =
         state.bars.map { bar ->
           if (bar.id == barId) {
-            SweepGenerator.generateBar(
-              barNumber = bar.barNumber,
-              style = state.style,
-              stringSpan = state.stringSpan,
-              subdivision = subdivision,
-              isLocked = bar.isLocked,
-            )
+            val fresh =
+              SweepGenerator.generateBar(
+                barNumber = bar.barNumber,
+                style = state.style,
+                stringSpan = state.stringSpan,
+                subdivision = subdivision,
+                isLocked = bar.isLocked,
+              )
+            if (state.soloBarId == barId) updatedSoloId = fresh.id
+            fresh
           } else {
             bar
           }
         }
-      state.copy(bars = newBars)
+      state.copy(bars = newBars, soloBarId = updatedSoloId)
     }
     syncAudioConfig()
   }
@@ -384,12 +413,19 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
 
   fun removeBar(barId: String) {
     if (_uiState.value.bars.size <= 1) return
+    val removingSolo = _uiState.value.soloBarId == barId
+    if (removingSolo) audioEngine.stop()
     _uiState.update { state ->
       val remaining =
         state.bars.filterNot { it.id == barId }.mapIndexed { idx, bar ->
           bar.copy(barNumber = idx + 1)
         }
-      state.copy(bars = remaining, playbackPosition = PlaybackPosition())
+      state.copy(
+        bars = remaining,
+        isPlaying = if (removingSolo) false else state.isPlaying,
+        soloBarId = if (removingSolo) null else state.soloBarId,
+        playbackPosition = PlaybackPosition(),
+      )
     }
     syncAudioConfig()
     viewModelScope.launch { prefsRepo.updateBarCount(_uiState.value.bars.size) }
@@ -465,22 +501,26 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
 
   fun randomizeBassBar(barId: String) {
     _uiState.update { state ->
+      var updatedSoloId = state.soloBarId
       val newBars =
         state.bassBars.map { bar ->
           if (bar.id == barId) {
-            BassSlapGenerator.generateBar(
-              barNumber = bar.barNumber,
-              difficulty = state.bassDifficulty,
-              style = state.bassStyle,
-              subdivision = bar.subdivision,
-              isLocked = false,
-              previousKey = bar.keyLabel,
-            )
+            val fresh =
+              BassSlapGenerator.generateBar(
+                barNumber = bar.barNumber,
+                difficulty = state.bassDifficulty,
+                style = state.bassStyle,
+                subdivision = bar.subdivision,
+                isLocked = false,
+                previousKey = bar.keyLabel,
+              )
+            if (state.soloBarId == barId) updatedSoloId = fresh.id
+            fresh
           } else {
             bar
           }
         }
-      state.copy(bassBars = newBars)
+      state.copy(bassBars = newBars, soloBarId = updatedSoloId)
     }
     syncAudioConfig()
   }
@@ -499,21 +539,25 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
 
   fun changeBassBarSubdivision(barId: String, subdivision: BassSubdivision) {
     _uiState.update { state ->
+      var updatedSoloId = state.soloBarId
       val newBars =
         state.bassBars.map { bar ->
           if (bar.id == barId) {
-            BassSlapGenerator.generateBar(
-              barNumber = bar.barNumber,
-              difficulty = state.bassDifficulty,
-              style = state.bassStyle,
-              subdivision = subdivision,
-              isLocked = bar.isLocked,
-            )
+            val fresh =
+              BassSlapGenerator.generateBar(
+                barNumber = bar.barNumber,
+                difficulty = state.bassDifficulty,
+                style = state.bassStyle,
+                subdivision = subdivision,
+                isLocked = bar.isLocked,
+              )
+            if (state.soloBarId == barId) updatedSoloId = fresh.id
+            fresh
           } else {
             bar
           }
         }
-      state.copy(bassBars = newBars)
+      state.copy(bassBars = newBars, soloBarId = updatedSoloId)
     }
     syncAudioConfig()
   }
@@ -538,12 +582,19 @@ class SweepViewModel(application: Application) : AndroidViewModel(application) {
 
   fun removeBassBar(barId: String) {
     if (_uiState.value.bassBars.size <= 1) return
+    val removingSolo = _uiState.value.soloBarId == barId
+    if (removingSolo) audioEngine.stop()
     _uiState.update { state ->
       val remaining =
         state.bassBars.filterNot { it.id == barId }.mapIndexed { idx, bar ->
           bar.copy(barNumber = idx + 1)
         }
-      state.copy(bassBars = remaining, playbackPosition = PlaybackPosition())
+      state.copy(
+        bassBars = remaining,
+        isPlaying = if (removingSolo) false else state.isPlaying,
+        soloBarId = if (removingSolo) null else state.soloBarId,
+        playbackPosition = PlaybackPosition(),
+      )
     }
     syncAudioConfig()
     viewModelScope.launch { prefsRepo.updateBassBarCount(_uiState.value.bassBars.size) }

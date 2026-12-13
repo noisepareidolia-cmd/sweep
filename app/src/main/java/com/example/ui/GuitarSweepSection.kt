@@ -17,11 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,8 +131,10 @@ fun SweepBarCard(
   language: AppLanguage,
   canDelete: Boolean,
   isActiveBar: Boolean,
+  isSoloPlaying: Boolean,
   activeNoteIndex: Int,
   isPlaying: Boolean,
+  onTogglePlayBar: () -> Unit,
   onRandomizeBar: () -> Unit,
   onToggleLock: () -> Unit,
   onChangeSubdivision: (Subdivision) -> Unit,
@@ -168,41 +171,72 @@ fun SweepBarCard(
             if (language == AppLanguage.UA) "Такт ${bar.barNumber}" else "Bar ${bar.barNumber}",
           fontFamily = CaveatFontFamily,
           fontWeight = FontWeight.Bold,
-          fontSize = 24.sp,
+          fontSize = 23.sp,
           color = InkBlack,
+          maxLines = 1,
         )
 
         Box(
           modifier =
             Modifier
               .background(InkBlack)
-              .padding(horizontal = 7.dp, vertical = 3.dp)
+              .padding(horizontal = 6.dp, vertical = 3.dp)
         ) {
           Text(
             text = bar.chordName,
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             color = PaperCard,
           )
         }
+      }
 
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        // 1. Play / Stop solo bar square
+        Box(
+          modifier =
+            Modifier
+              .size(34.dp)
+              .sketchyBox(
+                backgroundColor = if (isSoloPlaying) InkBlack else PaperCard,
+                borderColor = InkBlack,
+                strokeWidth = 1.2.dp,
+                overhang = 1.dp,
+              )
+              .clickable(onClick = onTogglePlayBar)
+              .testTag("bar_play_${bar.barNumber}"),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = if (isSoloPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+            contentDescription = if (isSoloPlaying) strings.stop else strings.play,
+            tint = if (isSoloPlaying) PaperCard else InkBlack,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+
+        // 2. Subdivision square
         Box {
           Box(
             modifier =
               Modifier
-                .defaultMinSize(minWidth = 36.dp, minHeight = 32.dp)
-                .sketchyBox(backgroundColor = PaperSurfaceAlt, borderColor = InkBlack, strokeWidth = 1.1.dp, overhang = 1.dp)
+                .size(34.dp)
+                .sketchyBox(backgroundColor = PaperSurfaceAlt, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.dp)
                 .clickable { subMenuOpen = true }
-                .padding(horizontal = 7.dp, vertical = 4.dp),
+                .testTag("bar_sub_${bar.barNumber}"),
             contentAlignment = Alignment.Center,
           ) {
             Text(
-              text = "${strings.subdivisionBadge(bar.subdivision)} ▾",
+              text = "${strings.subdivisionBadge(bar.subdivision)}▾",
               fontFamily = JetBrainsMonoFontFamily,
               fontWeight = FontWeight.Bold,
-              fontSize = 11.sp,
+              fontSize = 10.5.sp,
               color = InkBlack,
+              maxLines = 1,
             )
           }
           DropdownMenu(
@@ -221,54 +255,59 @@ fun SweepBarCard(
             }
           }
         }
-      }
 
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        IconButton(
-          onClick = onToggleLock,
-          modifier = Modifier.size(48.dp).testTag("bar_lock_${bar.barNumber}"),
+        // 3. Lock square
+        Box(
+          modifier =
+            Modifier
+              .size(34.dp)
+              .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.dp)
+              .clickable(onClick = onToggleLock)
+              .testTag("bar_lock_${bar.barNumber}"),
+          contentAlignment = Alignment.Center,
         ) {
           Icon(
             imageVector = if (bar.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
             contentDescription = strings.lockBarDesc,
-            tint = if (bar.isLocked) AccentVermilion else InkMuted,
-            modifier = Modifier.size(18.dp),
+            tint = if (bar.isLocked) AccentVermilion else InkBlack,
+            modifier = Modifier.size(15.dp),
           )
         }
 
-        SketchyButton(
-          onClick = onRandomizeBar,
-          contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-          modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-          testTag = "bar_random_${bar.barNumber}",
+        // 4. Randomize square
+        Box(
+          modifier =
+            Modifier
+              .size(34.dp)
+              .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.dp)
+              .clickable(onClick = onRandomizeBar)
+              .testTag("bar_random_${bar.barNumber}"),
+          contentAlignment = Alignment.Center,
         ) {
           Icon(
             imageVector = Icons.Default.Shuffle,
-            contentDescription = null,
+            contentDescription = strings.randomizeBar,
             tint = InkBlack,
-            modifier = Modifier.size(14.dp),
-          )
-          Spacer(modifier = Modifier.width(4.dp))
-          Text(
-            text = strings.randomizeBar,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-            color = InkBlack,
+            modifier = Modifier.size(15.dp),
           )
         }
 
+        // 5. Delete square
         if (canDelete) {
-          IconButton(
-            onClick = onRemoveBar,
-            modifier = Modifier.size(48.dp).testTag("bar_delete_${bar.barNumber}"),
+          Box(
+            modifier =
+              Modifier
+                .size(34.dp)
+                .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.dp)
+                .clickable(onClick = onRemoveBar)
+                .testTag("bar_delete_${bar.barNumber}"),
+            contentAlignment = Alignment.Center,
           ) {
             Icon(
               imageVector = Icons.Default.DeleteOutline,
               contentDescription = strings.deleteBarDesc,
               tint = InkBlack,
-              modifier = Modifier.size(19.dp),
+              modifier = Modifier.size(16.dp),
             )
           }
         }

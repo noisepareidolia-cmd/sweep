@@ -85,6 +85,7 @@ fun SweepTrainerScreen(
   onBpmAdjust: (Int) -> Unit,
   onTapTempo: () -> Unit,
   onTogglePlay: () -> Unit,
+  onTogglePlayBar: (String) -> Unit,
   onRandomizeAll: () -> Unit,
   onToggleLockAll: () -> Unit,
   onToggleClick: () -> Unit,
@@ -197,14 +198,17 @@ fun SweepTrainerScreen(
             // 4A. Guitar Tablature Bar Cards
             itemsIndexed(items = uiState.bars, key = { _, bar -> bar.id }) { index, bar ->
               val isActiveBar = uiState.isPlaying && uiState.playbackPosition.barIndex == index
+              val isSolo = uiState.isPlaying && uiState.soloBarId == bar.id
               SweepBarCard(
                 bar = bar,
                 strings = strings,
                 language = uiState.language,
                 canDelete = uiState.bars.size > 1,
                 isActiveBar = isActiveBar,
+                isSoloPlaying = isSolo,
                 activeNoteIndex = uiState.playbackPosition.noteIndex,
                 isPlaying = uiState.isPlaying,
+                onTogglePlayBar = { onTogglePlayBar(bar.id) },
                 onRandomizeBar = { onRandomizeBar(bar.id) },
                 onToggleLock = { onToggleBarLock(bar.id) },
                 onChangeSubdivision = { sub -> onChangeBarSubdivision(bar.id, sub) },
@@ -251,14 +255,17 @@ fun SweepTrainerScreen(
             // 4B. Bass Slap 4-String Tablature Cards
             itemsIndexed(items = uiState.bassBars, key = { _, bar -> bar.id }) { index, bar ->
               val isActiveBar = uiState.isPlaying && uiState.playbackPosition.barIndex == index
+              val isSolo = uiState.isPlaying && uiState.soloBarId == bar.id
               BassSlapBarCard(
                 bar = bar,
                 strings = strings,
                 language = uiState.language,
                 canDelete = uiState.bassBars.size > 1,
                 isActiveBar = isActiveBar,
+                isSoloPlaying = isSolo,
                 activeNoteIndex = uiState.playbackPosition.noteIndex,
                 isPlaying = uiState.isPlaying,
+                onTogglePlayBar = { onTogglePlayBar(bar.id) },
                 onRandomizeBar = { onRandomizeBassBar(bar.id) },
                 onToggleLock = { onToggleBassBarLock(bar.id) },
                 onChangeSubdivision = { sub -> onChangeBassBarSubdivision(bar.id, sub) },
@@ -369,30 +376,31 @@ private fun HeaderSection(
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.weight(1f),
+      modifier = Modifier.weight(1f).padding(end = 6.dp),
     ) {
       Box(
         modifier =
           Modifier
-            .size(11.dp)
+            .size(9.dp)
             .clip(CircleShape)
             .background(dotColor)
-            .sketchyBox(backgroundColor = dotColor, borderColor = InkBlack, strokeWidth = 1.4.dp, overhang = 0.dp)
+            .sketchyBox(backgroundColor = dotColor, borderColor = InkBlack, strokeWidth = 1.3.dp, overhang = 0.dp)
       )
-      Spacer(modifier = Modifier.width(8.dp))
+      Spacer(modifier = Modifier.width(6.dp))
       Column {
         Text(
           text = strings.appTitle,
           fontFamily = CaveatFontFamily,
           fontWeight = FontWeight.Bold,
-          fontSize = 30.sp,
-          lineHeight = 30.sp,
+          fontSize = 27.sp,
+          lineHeight = 27.sp,
           color = InkBlack,
           maxLines = 1,
+          softWrap = false,
         )
         Text(
           text = strings.loopSubtitle(barCount),
-          style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+          style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
           color = InkMuted,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -401,59 +409,65 @@ private fun HeaderSection(
     }
 
     Row(
-      modifier =
-        Modifier
-          .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.3.dp, overhang = 2.dp)
-          .padding(2.dp),
       verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      AppLanguage.entries.forEach { lang ->
-        val selected = lang == language
-        Box(
-          modifier =
-            Modifier
-              .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-              .background(if (selected) InkBlack else Color.Transparent)
-              .clickable { onLanguageChange(lang) }
-              .testTag("lang_${lang.code.lowercase()}_button")
-              .padding(horizontal = 8.dp, vertical = 6.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = lang.code,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = if (selected) PaperCard else InkBlack,
-          )
+      Row(
+        modifier =
+          Modifier
+            .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.5.dp)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        AppLanguage.entries.forEach { lang ->
+          val selected = lang == language
+          Box(
+            modifier =
+              Modifier
+                .defaultMinSize(minWidth = 28.dp, minHeight = 30.dp)
+                .background(if (selected) InkBlack else Color.Transparent)
+                .clickable { onLanguageChange(lang) }
+                .testTag("lang_${lang.code.lowercase()}_button")
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = lang.code,
+              fontFamily = JetBrainsMonoFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = 10.sp,
+              color = if (selected) PaperCard else InkBlack,
+            )
+          }
         }
       }
-    }
 
-    Spacer(modifier = Modifier.width(6.dp))
-
-    Row(
-      modifier =
-        Modifier
-          .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.3.dp, overhang = 2.dp)
-          .padding(horizontal = 8.dp, vertical = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Text(
-        text = "${strings.barLabel} $activeBar/$barCount",
-        fontFamily = JetBrainsMonoFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        color = InkBlack,
-      )
-      Text(
-        text = "${strings.beatLabel} $activeBeat/$totalBeats",
-        fontFamily = JetBrainsMonoFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        color = if (isPlaying) AccentVermilion else InkMuted,
-      )
+      Column(
+        modifier =
+          Modifier
+            .sketchyBox(backgroundColor = PaperCard, borderColor = InkBlack, strokeWidth = 1.2.dp, overhang = 1.5.dp)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.End,
+      ) {
+        Text(
+          text = "${strings.barLabel} $activeBar/$barCount",
+          fontFamily = JetBrainsMonoFontFamily,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 9.5.sp,
+          lineHeight = 12.sp,
+          color = InkBlack,
+          maxLines = 1,
+        )
+        Text(
+          text = "${strings.beatLabel} $activeBeat/$totalBeats",
+          fontFamily = JetBrainsMonoFontFamily,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 9.5.sp,
+          lineHeight = 12.sp,
+          color = if (isPlaying) AccentVermilion else InkMuted,
+          maxLines = 1,
+        )
+      }
     }
   }
 }

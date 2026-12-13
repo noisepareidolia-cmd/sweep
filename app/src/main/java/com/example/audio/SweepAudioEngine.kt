@@ -33,6 +33,7 @@ class SweepAudioEngine {
   @Volatile private var instrumentEnabled: Boolean = true
   @Volatile private var guitarBars: List<SweepBar> = emptyList()
   @Volatile private var bassBars: List<BassSlapBar> = emptyList()
+  @Volatile private var soloBarId: String? = null
 
   fun updateConfig(
     section: PracticeSection,
@@ -41,6 +42,7 @@ class SweepAudioEngine {
     instrumentEnabled: Boolean,
     guitarBars: List<SweepBar>,
     bassBars: List<BassSlapBar>,
+    soloBarId: String? = null,
   ) {
     this.activeSection = section
     this.currentBpm = bpm.coerceIn(30, 240)
@@ -48,6 +50,7 @@ class SweepAudioEngine {
     this.instrumentEnabled = instrumentEnabled
     this.guitarBars = guitarBars
     this.bassBars = bassBars
+    this.soloBarId = soloBarId
   }
 
   fun start(
@@ -102,6 +105,11 @@ class SweepAudioEngine {
                 kotlinx.coroutines.delay(50)
                 continue
               }
+              val targetSoloId = soloBarId
+              if (targetSoloId != null) {
+                val soloIdx = bars.indexOfFirst { it.id == targetSoloId }
+                if (soloIdx >= 0) barIndex = soloIdx
+              }
               if (barIndex >= bars.size) barIndex = 0
               val bar = bars[barIndex]
               if (bar.notes.isEmpty()) {
@@ -147,13 +155,24 @@ class SweepAudioEngine {
               noteIndex++
               if (noteIndex >= bar.notes.size) {
                 noteIndex = 0
-                barIndex = (barIndex + 1) % bars.size
+                val currentSolo = soloBarId
+                if (currentSolo != null) {
+                  val soloIdx = bars.indexOfFirst { it.id == currentSolo }
+                  barIndex = if (soloIdx >= 0) soloIdx else (barIndex + 1) % bars.size
+                } else {
+                  barIndex = (barIndex + 1) % bars.size
+                }
               }
             } else {
               val bars = bassBars
               if (bars.isEmpty()) {
                 kotlinx.coroutines.delay(50)
                 continue
+              }
+              val targetSoloId = soloBarId
+              if (targetSoloId != null) {
+                val soloIdx = bars.indexOfFirst { it.id == targetSoloId }
+                if (soloIdx >= 0) barIndex = soloIdx
               }
               if (barIndex >= bars.size) barIndex = 0
               val bar = bars[barIndex]
@@ -216,7 +235,13 @@ class SweepAudioEngine {
               noteIndex++
               if (noteIndex >= bar.notes.size) {
                 noteIndex = 0
-                barIndex = (barIndex + 1) % bars.size
+                val currentSolo = soloBarId
+                if (currentSolo != null) {
+                  val soloIdx = bars.indexOfFirst { it.id == currentSolo }
+                  barIndex = if (soloIdx >= 0) soloIdx else (barIndex + 1) % bars.size
+                } else {
+                  barIndex = (barIndex + 1) % bars.size
+                }
               }
             }
           }
